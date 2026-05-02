@@ -35,7 +35,7 @@ export function ChatPanel({ messages, isStreaming, onSend }: Props) {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center px-8">
+          <div className="min-h-full flex flex-col items-center justify-center text-center px-8">
             <p className="text-3xl mb-3">🔍</p>
             <h2 className="text-lg font-semibold text-gray-800 mb-2">AI Research Agent</h2>
             <p className="text-sm text-gray-400">Ask me anything — I'll search the web and Wikipedia to give you a researched answer.</p>

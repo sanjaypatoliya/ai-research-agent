@@ -16,13 +16,13 @@ export function MessageBubble({ message }: Props) {
             : "bg-white border border-gray-100 text-gray-800 rounded-bl-sm shadow-sm"
         }`}
       >
-        {message.content || (
+        {message.content ? message.content : !isUser ? (
           <span className="inline-flex gap-1">
             <span className="animate-bounce">·</span>
             <span className="animate-bounce [animation-delay:0.1s]">·</span>
             <span className="animate-bounce [animation-delay:0.2s]">·</span>
           </span>
-        )}
+        ) : null}
       </div>
     </div>
   );
