@@ -1,3 +1,4 @@
+import os
 import aws_cdk as cdk
 from aws_cdk import (
     Stack, Duration,
@@ -5,8 +6,11 @@ from aws_cdk import (
     aws_iam as iam,
     aws_cloudfront as cloudfront,
     aws_cloudfront_origins as origins,
+    aws_s3_deployment as s3_deployment,
 )
 from constructs import Construct
+
+FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "../../frontend/dist")
 
 
 class FrontendStack(Stack):
@@ -24,7 +28,9 @@ class FrontendStack(Stack):
 
         alb_origin = origins.HttpOrigin(
             backend_url.replace("http://", "").replace("https://", ""),
-            read_timeout=Duration.seconds(120),
+            protocol_policy=cloudfront.OriginProtocolPolicy.HTTP_ONLY,
+            http_port=80,
+            read_timeout=Duration.seconds(60),
             connection_timeout=Duration.seconds(10),
         )
 
@@ -66,6 +72,12 @@ class FrontendStack(Stack):
             )
         )
 
-        self.bucket_name = bucket.bucket_name
-        cdk.CfnOutput(self, "BucketName", value=bucket.bucket_name)
+        s3_deployment.BucketDeployment(
+            self, "DeployFrontend",
+            sources=[s3_deployment.Source.asset(FRONTEND_DIST)],
+            destination_bucket=bucket,
+            distribution=distribution,
+            distribution_paths=["/*"],
+        )
+
         cdk.CfnOutput(self, "CloudFrontUrl", value=f"https://{distribution.distribution_domain_name}")
