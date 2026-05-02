@@ -14,15 +14,19 @@ CloudFront Distribution
                               ECS Fargate (FastAPI)
                               Private Subnet + NAT Gateway
                                    │
-                         ┌─────────┴─────────┐
-                         ▼                   ▼
-                   Tavily API           Wikipedia API
-                 (via NAT GW)         (via NAT GW)
-                         │
-                         ▼
-                   Anthropic Claude
-                 (via NAT GW → api.anthropic.com)
-                   SSM Parameter Store — API keys
+                    ┌──────────────┼──────────────┐
+                    ▼              ▼              ▼
+              Tavily API     Wikipedia API    arXiv API
+            (via NAT GW)    (via NAT GW)   (via NAT GW)
+                    │
+                    ▼
+              Anthropic Claude
+            (via NAT GW → api.anthropic.com)
+              SSM Parameter Store — API keys
+                    │
+                    ▼
+               DynamoDB
+          (conversation history)
 ```
 
 ---
@@ -31,29 +35,27 @@ CloudFront Distribution
 
 | Stack | Description |
 |---|---|
-| `AiResearchAgent-Storage-dev` | S3 bucket for React static files |
-| `AiResearchAgent-Backend-dev` | VPC, ECS Fargate, ALB |
+| `AiResearchAgent-Backend-dev` | VPC, ECS Fargate, ALB, DynamoDB table |
 | `AiResearchAgent-Frontend-dev` | CloudFront distribution + S3 static site |
-
-### StorageStack
-- S3 bucket (private, block all public access)
-- Removal policy: DESTROY (dev environment)
 
 ### BackendStack
 - VPC with 2 AZs and 1 NAT Gateway
 - ECS Fargate service (512 CPU, 1024MB memory)
 - Application Load Balancer (public)
 - ALB idle timeout: 120s (for long agent reasoning chains)
-- Task IAM role with least-privilege permissions
 - `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` injected from SSM Parameter Store
+- `DYNAMODB_TABLE` env var passed directly to container
 - Health check at `/health`
 - Docker image built for `linux/amd64` (works on Apple Silicon Macs)
+- DynamoDB table with GSI for listing conversations by recency
+- ECS task role granted read/write access to DynamoDB table
 
 ### FrontendStack
 - CloudFront distribution with OAC (Origin Access Control)
 - `/api/v1/*` behaviour proxies to ALB (single HTTPS endpoint, no mixed content)
 - CloudFront read timeout: 120s (for SSE streaming)
 - SPA routing: 404/403 → `index.html`
+- `BucketDeployment` auto-uploads `frontend/dist/` to S3 on every `cdk deploy`
 
 ---
 
@@ -61,28 +63,29 @@ CloudFront Distribution
 
 ```
 infrastructure/
-├── app.py                 # CDK entry point — wires all stacks
-├── cdk.json               # CDK config
-├── requirements.txt       # CDK Python dependencies
+├── app.py                     # CDK entry point — wires all stacks
+├── cdk.json                   # CDK config (profile: ai-research-agent)
+├── requirements.txt           # CDK Python dependencies
+├── iam-deploy-policy-1.json   # IAM policy: CloudFormation, S3, ECR, ECS, SSM, DynamoDB
+├── iam-deploy-policy-2.json   # IAM policy: EC2/VPC, ALB, CloudFront, IAM roles, CloudWatch
 └── stacks/
-    ├── storage_stack.py   # S3 bucket
-    ├── backend_stack.py   # ECS Fargate + ALB + VPC
-    └── frontend_stack.py  # CloudFront + S3 static site
+    ├── backend_stack.py       # ECS Fargate + ALB + VPC + DynamoDB
+    └── frontend_stack.py      # CloudFront + S3 static site
 ```
 
 ---
 
 ## IAM Permissions
 
-The IAM user used for deployment needs two inline policies attached.
+The IAM user used for deployment needs two customer managed policies attached.
 
-**Go to:** AWS Console → IAM → Users → `ai-research-agent` → Add permissions → Create inline policy → JSON
+**Go to:** AWS Console → IAM → Users → `ai-research-agent` → Add permissions → Attach policies
 
-Attach both files:
+Attach both files as customer managed policies:
 
 | File | Covers |
 |---|---|
-| `iam-deploy-policy-1.json` | CloudFormation, S3, ECR, ECS, SSM |
+| `iam-deploy-policy-1.json` | CloudFormation, S3, ECR, ECS, SSM, DynamoDB |
 | `iam-deploy-policy-2.json` | EC2/VPC, ALB, CloudFront, IAM roles, CloudWatch Logs |
 
 ---
@@ -130,6 +133,11 @@ source .venv/bin/activate
 cdk deploy --all --profile ai-research-agent
 ```
 
+CDK automatically:
+- Builds and pushes the Docker image to ECR
+- Creates/updates the DynamoDB table
+- Uploads `frontend/dist/` to S3 and invalidates CloudFront
+
 ### Destroy all stacks
 
 ```bash
@@ -139,13 +147,15 @@ make destroy
 cdk destroy --all --profile ai-research-agent
 ```
 
+> The DynamoDB table has `removal_policy=RETAIN` — it is NOT deleted on `cdk destroy`. Delete it manually from the AWS Console if needed.
+
 ---
 
 ## Environment Variables (CDK context)
 
 | Context key | Description | Default |
 |---|---|---|
-| `env` | Environment name used in stack names | `dev` |
+| `env` | Environment name used in stack/resource names | `dev` |
 | `account` | AWS account ID | CDK_DEFAULT_ACCOUNT |
 | `region` | AWS region | CDK_DEFAULT_REGION or `us-east-1` |
 

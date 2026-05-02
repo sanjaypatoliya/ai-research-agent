@@ -1,12 +1,13 @@
 import os
 import aws_cdk as cdk
 from aws_cdk import (
-    Stack, Duration,
+    Stack, Duration, RemovalPolicy,
     aws_ec2 as ec2,
     aws_ecs as ecs,
     aws_ecs_patterns as ecs_patterns,
     aws_ecr_assets as ecr_assets,
     aws_ssm as ssm,
+    aws_dynamodb as dynamodb,
 )
 from constructs import Construct
 
@@ -18,6 +19,22 @@ class BackendStack(Stack):
         vpc = ec2.Vpc(self, "Vpc", max_azs=2, nat_gateways=1)
 
         cluster = ecs.Cluster(self, "Cluster", vpc=vpc, cluster_name=f"ai-research-agent-{env_name}")
+
+        table_name = f"ai-research-agent-conversations-{env_name}"
+        table = dynamodb.Table(
+            self, "ConversationsTable",
+            table_name=table_name,
+            partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+        table.add_global_secondary_index(
+            index_name="entity-type-index",
+            partition_key=dynamodb.Attribute(name="entity_type", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="updated_at", type=dynamodb.AttributeType.STRING),
+            projection_type=dynamodb.ProjectionType.ALL,
+        )
 
         anthropic_key = ssm.StringParameter.from_secure_string_parameter_attributes(
             self, "AnthropicKey",
@@ -48,9 +65,14 @@ class BackendStack(Stack):
                     "ANTHROPIC_API_KEY": ecs.Secret.from_ssm_parameter(anthropic_key),
                     "TAVILY_API_KEY": ecs.Secret.from_ssm_parameter(tavily_key),
                 },
+                environment={
+                    "DYNAMODB_TABLE": table_name,
+                },
             ),
             public_load_balancer=True,
         )
+
+        table.grant_read_write_data(fargate.task_definition.task_role)
 
         fargate.load_balancer.set_attribute("idle_timeout.timeout_seconds", "120")
         fargate.target_group.configure_health_check(path="/health")

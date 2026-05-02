@@ -1,6 +1,6 @@
 # Backend — FastAPI
 
-Python 3.12 REST API using FastAPI. Runs a LangGraph ReAct agent that searches the web and Wikipedia, then streams the reasoning and final answer back to the browser via Server-Sent Events.
+Python 3.12 REST API using FastAPI. Runs a LangGraph ReAct agent that searches the web, Wikipedia, and arXiv, streams the reasoning and final answer back to the browser via Server-Sent Events, and persists every conversation to DynamoDB.
 
 ---
 
@@ -10,17 +10,24 @@ Python 3.12 REST API using FastAPI. Runs a LangGraph ReAct agent that searches t
 |---|---|---|
 | GET | `/health` | Health check |
 | POST | `/api/v1/chat/stream` | Stream agent response + tool trace via SSE |
+| GET | `/api/v1/conversations` | List all conversations |
+| GET | `/api/v1/conversations/{id}` | Get conversation with full message history |
+| DELETE | `/api/v1/conversations/{id}` | Delete a conversation |
 
 ### POST `/api/v1/chat/stream`
 
 **Request:**
 ```json
-{ "message": "What is LangGraph and how does it work?" }
+{ "message": "What is LangGraph and how does it work?", "conversation_id": null }
 ```
+
+Pass `conversation_id` to continue an existing conversation. Omit it (or pass `null`) to start a new one.
 
 **Response:** `text/event-stream` — a sequence of SSE events:
 
 ```
+data: {"type": "conversation_id", "conversation_id": "abc-123"}
+
 data: {"type": "trace", "step": "tool_start", "tool": "web_search", "input": "LangGraph"}
 
 data: {"type": "trace", "step": "tool_end", "tool": "web_search", "output": "LangGraph is..."}
@@ -34,6 +41,7 @@ data: {"type": "done"}
 
 | Event type | When | Fields |
 |---|---|---|
+| `conversation_id` | First event — always | `conversation_id` |
 | `trace` + `tool_start` | Agent calls a tool | `tool`, `input` |
 | `trace` + `tool_end` | Tool returns result | `tool`, `output` |
 | `token` | Agent generates text | `content` |
@@ -51,18 +59,23 @@ backend/
 │   ├── config.py         # Pydantic Settings (env vars)
 │   ├── agent/
 │   │   ├── state.py      # AgentState — messages list with add_messages reducer
-│   │   ├── tools.py      # Tavily web search + Wikipedia tools
-│   │   └── graph.py      # LangGraph ReAct agent (StateGraph)
+│   │   ├── tools.py      # Tavily web search + Wikipedia + arXiv tools
+│   │   └── graph.py      # LangGraph ReAct agent (StateGraph) + system prompt
 │   ├── routers/
-│   │   └── chat.py       # SSE streaming endpoint
-│   └── models/
-│       └── chat.py       # ChatRequest schema
+│   │   ├── chat.py       # SSE streaming endpoint
+│   │   └── conversations.py  # Conversation CRUD endpoints
+│   ├── models/
+│   │   ├── chat.py       # ChatRequest schema
+│   │   └── conversation.py   # ConversationSummary, ConversationDetail schemas
+│   └── services/
+│       └── dynamodb_service.py  # DynamoDB CRUD (create/list/get/delete/save messages)
 ├── tests/
 │   ├── agent/
 │   │   ├── test_state.py # AgentState and add_messages reducer tests
-│   │   └── test_tools.py # Wikipedia tool + get_tools factory tests
+│   │   └── test_tools.py # Wikipedia, arXiv tools + get_tools factory tests
 │   └── routers/
-│       └── test_chat.py  # /health and /api/v1/chat/stream tests
+│       ├── test_chat.py         # /health and /api/v1/chat/stream tests
+│       └── test_conversations.py  # Conversation CRUD endpoint tests
 ├── Dockerfile
 ├── requirements.txt
 ├── .env.example
@@ -90,10 +103,26 @@ pip install -r requirements.txt
 **Step 3 — Create environment file:**
 ```bash
 cp .env.example .env
-# Edit .env and fill in your API keys
+# Edit .env and fill in your API keys and AWS settings
 ```
 
-**Step 4 — Start the API:**
+**Step 4 — Create DynamoDB table** (one-time):
+```bash
+aws dynamodb create-table \
+  --table-name ai-research-agent-conversations-dev \
+  --attribute-definitions \
+    AttributeName=pk,AttributeType=S \
+    AttributeName=sk,AttributeType=S \
+    AttributeName=entity_type,AttributeType=S \
+    AttributeName=updated_at,AttributeType=S \
+  --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --global-secondary-indexes '[{"IndexName":"entity-type-index","KeySchema":[{"AttributeName":"entity_type","KeyType":"HASH"},{"AttributeName":"updated_at","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}]' \
+  --profile ai-research-agent \
+  --region us-east-1
+```
+
+**Step 5 — Start the API:**
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
@@ -111,6 +140,9 @@ uvicorn app.main:app --reload --port 8000
 | `ANTHROPIC_API_KEY` | Anthropic Claude API key | Yes |
 | `TAVILY_API_KEY` | Tavily web search API key (free tier: 1000/month) | Yes |
 | `MODEL_NAME` | Claude model to use | No (default: `claude-sonnet-4-6`) |
+| `DYNAMODB_TABLE` | DynamoDB table name | No (default: `ai-research-agent-conversations`) |
+| `AWS_REGION` | AWS region for DynamoDB | No (default: `us-east-1`) |
+| `AWS_PROFILE` | AWS CLI profile for local dev | No (not needed on ECS — uses task role) |
 
 ---
 
@@ -138,15 +170,16 @@ pip install pytest-cov
 python3 -m pytest --cov=app --cov-report=term-missing
 ```
 
-> Router tests mock `agent.astream_events` — no real API calls to Anthropic or Tavily are made during testing.
+> All tests mock both `agent.astream_events` and `dynamodb_service` — no real API calls or AWS connections are made during testing.
 
 **Test structure:**
 
 | File | What it tests |
 |---|---|
 | `test_state.py` | `add_messages` appends to history, preserves existing messages |
-| `test_tools.py` | Wikipedia found/not found/truncation, `get_tools` returns 2 correct tools |
-| `test_chat.py` | SSE format, trace events, token events, done/error events, input validation |
+| `test_tools.py` | Wikipedia found/not found/truncation, arXiv search, `get_tools` returns 3 tools |
+| `test_chat.py` | SSE format, conversation_id event, trace events, token events, done/error, input validation |
+| `test_conversations.py` | List/get/delete conversation endpoints, 404 handling |
 
 ---
 

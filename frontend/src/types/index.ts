@@ -15,3 +15,20 @@ export interface TraceStep {
   input?: string;
   output?: string;
 }
+
+export interface Conversation {
+  conversation_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationMessage {
+  role: MessageRole;
+  content: string;
+  created_at: string;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: ConversationMessage[];
+}

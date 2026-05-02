@@ -1,25 +1,25 @@
 # Frontend — React
 
-React 18 + TypeScript + Vite + TailwindCSS single-page application. Streams agent responses and live tool call traces from the FastAPI backend via Server-Sent Events.
+React 18 + TypeScript + Vite + TailwindCSS single-page application. Streams agent responses and live tool call traces from the FastAPI backend via Server-Sent Events, and displays a conversation history sidebar backed by DynamoDB.
 
 ---
 
 ## UI Layout
 
 ```
-┌─────────────────────────┬──────────────────┐
-│      Chat Panel (2/3)   │  Agent Trace(1/3)│
-│                         │                  │
-│  [Suggestion prompts]   │  → Web Search    │
-│                         │    "query..."    │
-│  User: What is RAG?     │  ← Web Search    │
-│                         │    "result..."   │
-│  Agent: RAG stands      │                  │
-│  for...                 │  → Wikipedia     │
-│                         │    "query..."    │
-│  [Input box]  [Send]    │  ← Wikipedia     │
-│                         │    "result..."   │
-└─────────────────────────┴──────────────────┘
+┌──────────────┬─────────────────────────┬──────────────────┐
+│   History    │      Chat Panel (2/3)   │  Agent Trace(1/3)│
+│   Sidebar    │                         │                  │
+│              │  [Suggestion prompts]   │  → Web Search    │
+│ + New Chat   │                         │    "query..."    │
+│              │  User: What is RAG?     │  ← Web Search    │
+│ Today        │                         │    "result..."   │
+│ What is RAG? │  Agent: RAG stands      │                  │
+│              │  for...                 │  → arXiv         │
+│ Yesterday    │                         │    "query..."    │
+│ LangGraph    │  [Input box]  [Send]    │  ← arXiv         │
+│              │                         │    "result..."   │
+└──────────────┴─────────────────────────┴──────────────────┘
 ```
 
 ---
@@ -29,7 +29,9 @@ React 18 + TypeScript + Vite + TailwindCSS single-page application. Streams agen
 | Feature | Description |
 |---|---|
 | **Streaming responses** | Token-by-token text streaming via SSE |
-| **Live agent trace** | See every tool call (web search, Wikipedia) in real time |
+| **Live agent trace** | See every tool call (web search, Wikipedia, arXiv) in real time |
+| **Conversation history** | Sidebar lists past conversations — click to reload, delete to remove |
+| **Structured reports** | Assistant answers rendered as markdown with headers and lists |
 | **Suggestion prompts** | Pre-built example questions on empty state |
 | **Keyboard shortcut** | Enter to send, Shift+Enter for new line |
 | **Auto-scroll** | Chat scrolls to latest message automatically |
@@ -43,23 +45,25 @@ React 18 + TypeScript + Vite + TailwindCSS single-page application. Streams agen
 frontend/
 ├── src/
 │   ├── components/
-│   │   ├── ChatPanel.tsx      # Chat messages + input box + suggestion prompts
-│   │   ├── TracePanel.tsx     # Live agent trace panel (tool calls)
-│   │   ├── MessageBubble.tsx  # Individual chat message bubble
-│   │   └── TraceStep.tsx      # Single tool call step (start + result)
+│   │   ├── ChatPanel.tsx        # Chat messages + input box + suggestion prompts
+│   │   ├── TracePanel.tsx       # Live agent trace panel (tool calls)
+│   │   ├── MessageBubble.tsx    # Individual chat message bubble (markdown rendered)
+│   │   ├── TraceStep.tsx        # Single tool call step (start + result)
+│   │   └── HistorySidebar.tsx   # Conversation history — list, load, delete
 │   ├── hooks/
-│   │   └── useChat.ts         # SSE streaming hook — messages + trace state
+│   │   ├── useChat.ts           # SSE streaming hook — messages, trace, conversation_id
+│   │   └── useConversations.ts  # Conversations CRUD hook — list, load, delete
 │   ├── pages/
-│   │   └── ChatPage.tsx       # Main layout (2/3 chat + 1/3 trace)
+│   │   └── ChatPage.tsx         # Main layout (sidebar + 2/3 chat + 1/3 trace)
 │   ├── tests/
 │   │   ├── setup.ts               # jest-dom matchers + scrollIntoView mock
-│   │   ├── useChat.test.ts        # Hook tests — SSE streaming, state
+│   │   ├── useChat.test.ts        # Hook tests — SSE streaming, state, conversation_id
 │   │   ├── ChatPanel.test.tsx     # Input, send button, keyboard shortcuts
 │   │   ├── MessageBubble.test.tsx # User/assistant rendering, typing dots
-│   │   ├── TracePanel.test.tsx    # Empty state, streaming indicator
+│   │   ├── TracePanel.test.tsx    # Empty state, streaming indicator, step rendering
 │   │   └── TraceStep.test.tsx     # Tool labels, arrows, input/output display
 │   └── types/
-│       └── index.ts           # Shared TypeScript types
+│       └── index.ts           # Shared TypeScript types (Message, TraceStep, Conversation)
 ├── .env.example
 ├── package.json
 └── vite.config.ts
@@ -122,11 +126,11 @@ npx vitest run -t "adds user message immediately"
 
 | File | What it tests |
 |---|---|
-| `useChat.test.ts` | Token accumulation, trace steps, network errors, fetch call shape |
+| `useChat.test.ts` | Token accumulation, trace steps, conversation_id capture, network errors, fetch call shape |
 | `ChatPanel.test.tsx` | Suggestion prompts, send button states, Enter vs Shift+Enter, input clearing |
 | `MessageBubble.test.tsx` | User vs assistant rendering, typing dots only for empty assistant messages |
 | `TracePanel.test.tsx` | Empty state, "thinking..." indicator while streaming, step rendering |
-| `TraceStep.test.tsx` | Web Search / Wikipedia labels, arrows, input/output display, unknown tools |
+| `TraceStep.test.tsx` | Web Search / Wikipedia / arXiv labels, arrows, input/output display, unknown tools |
 
 > All tests run in jsdom (simulated browser). `fetch` is mocked in `useChat` tests — no real backend calls are made.
 
