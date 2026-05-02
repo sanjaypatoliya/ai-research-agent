@@ -1,5 +1,6 @@
 {
   "app": "python3 app.py",
+  "profile": "ai-research-agent",
   "context": {
     "region": "us-east-1",
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
