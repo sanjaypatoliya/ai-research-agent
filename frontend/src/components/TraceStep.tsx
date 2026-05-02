@@ -7,11 +7,13 @@ interface Props {
 const toolLabel: Record<string, string> = {
   web_search: "Web Search",
   wikipedia_search: "Wikipedia",
+  arxiv_search: "arXiv",
 };
 
 const toolColor: Record<string, string> = {
   web_search: "bg-blue-50 border-blue-200 text-blue-700",
   wikipedia_search: "bg-purple-50 border-purple-200 text-purple-700",
+  arxiv_search: "bg-green-50 border-green-200 text-green-700",
 };
 
 export function TraceStep({ step }: Props) {
