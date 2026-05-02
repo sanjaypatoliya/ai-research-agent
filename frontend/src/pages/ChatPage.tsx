@@ -18,7 +18,7 @@ export function ChatPage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span className="w-2 h-2 rounded-full bg-green-400" />
-          Web Search · Wikipedia
+          Web Search · Wikipedia · arXiv
         </div>
       </header>
 

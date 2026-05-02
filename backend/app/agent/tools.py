@@ -1,9 +1,11 @@
+import arxiv
 import wikipediaapi
 from langchain_tavily import TavilySearch
 from langchain_core.tools import tool
 from app.config import settings
 
 _wiki = wikipediaapi.Wikipedia("ResearchAgent/1.0 (sbpatoliya@gmail.com)", "en")
+_arxiv = arxiv.Client()
 
 
 @tool
@@ -16,6 +18,25 @@ def wikipedia_search(query: str) -> str:
     return f"Wikipedia — {page.title}\n\n{summary}"
 
 
+@tool
+def arxiv_search(query: str) -> str:
+    """Search arXiv for academic and research papers on a topic. Use this for scientific, technical, or AI-related questions."""
+    search = arxiv.Search(query=query, max_results=3, sort_by=arxiv.SortCriterion.Relevance)
+    results = list(_arxiv.results(search))
+    if not results:
+        return f"No arXiv papers found for '{query}'."
+    lines = []
+    for paper in results:
+        authors = ", ".join(str(a) for a in paper.authors[:3])
+        lines.append(f"**{paper.title}**")
+        lines.append(f"Authors: {authors}")
+        lines.append(f"Published: {paper.published.strftime('%Y-%m-%d')}")
+        lines.append(f"Summary: {paper.summary[:600]}")
+        lines.append(f"URL: {paper.entry_id}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def get_tools():
     tavily_tool = TavilySearch(
         max_results=3,
@@ -23,4 +44,4 @@ def get_tools():
         name="web_search",
         description="Search the web for latest news and information on any topic.",
     )
-    return [tavily_tool, wikipedia_search]
+    return [tavily_tool, wikipedia_search, arxiv_search]
