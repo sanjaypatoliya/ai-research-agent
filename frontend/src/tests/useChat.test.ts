@@ -158,7 +158,7 @@ describe("useChat", () => {
       expect.stringContaining("/api/v1/chat/stream"),
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ message: "Hello world" }),
+        body: JSON.stringify({ message: "Hello world", conversation_id: null }),
       })
     );
   });

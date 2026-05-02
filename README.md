@@ -1,6 +1,6 @@
 # AI Research Agent
 
-Ask any research question — a LangGraph ReAct agent searches the web and Wikipedia in real time, streams its reasoning step-by-step, and delivers a comprehensive answer.
+Ask any research question — a LangGraph ReAct agent searches the web, Wikipedia, and arXiv in real time, streams its reasoning step-by-step, delivers a structured research report, and saves every conversation to DynamoDB so you can pick up where you left off.
 
 ---
 
@@ -20,18 +20,23 @@ CloudFront (HTTPS)
                            ▼
                       LangGraph ReAct Agent
                            │
-                  ┌────────┴────────┐
-                  ▼                 ▼
-            Tavily API         Wikipedia API
-          (web search)      (background facts)
-                  │
-                  ▼
-            Anthropic Claude
-          (reasoning + answer)
-                  │
-                  ▼
-           SSE Stream → Browser
-       (tokens + tool trace events)
+              ┌────────────┼────────────┐
+              ▼            ▼            ▼
+        Tavily API    Wikipedia API  arXiv API
+      (web search)   (background    (academic
+                       facts)        papers)
+              │
+              ▼
+        Anthropic Claude
+      (reasoning + answer)
+              │
+              ▼
+       SSE Stream → Browser
+   (tokens + tool trace events)
+              │
+              ▼
+         DynamoDB
+   (conversation history)
 ```
 
 ---
@@ -45,6 +50,8 @@ CloudFront (HTTPS)
 | AI Agent | LangGraph ReAct + Anthropic Claude (claude-sonnet-4-6) |
 | Web Search | Tavily API |
 | Knowledge | Wikipedia API |
+| Academic Research | arXiv API |
+| Persistence | Amazon DynamoDB |
 | Streaming | Server-Sent Events (SSE) |
 | Hosting | ECS Fargate + ALB + CloudFront |
 | IaC | AWS CDK (Python) |
@@ -59,6 +66,7 @@ CloudFront (HTTPS)
 | Application Load Balancer | Routes traffic to ECS tasks |
 | Amazon CloudFront | CDN + HTTPS termination |
 | Amazon S3 | React static file hosting |
+| Amazon DynamoDB | Conversation history persistence |
 | AWS SSM Parameter Store | Secure API key storage (Anthropic + Tavily) |
 | Amazon ECR | Docker image registry |
 | Amazon VPC + NAT Gateway | Private network with outbound internet for API calls |
@@ -70,8 +78,11 @@ CloudFront (HTTPS)
 
 - Ask any research question in natural language
 - LangGraph ReAct agent decides when to search and what to look for
+- Searches the web (Tavily), Wikipedia, and arXiv academic papers
+- Delivers a structured report: Summary, Key Findings, Academic Research, Sources, Conclusion
 - Live agent trace panel shows every tool call as it happens
 - Token-by-token streaming of the final answer
+- Conversation history sidebar — browse, load, and delete past conversations
 - Suggestion prompts for quick start
 - Keyboard shortcut: Enter to send, Shift+Enter for new line
 
@@ -113,7 +124,7 @@ ai-research-agent/
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in ANTHROPIC_API_KEY and TAVILY_API_KEY
+cp .env.example .env   # fill in ANTHROPIC_API_KEY, TAVILY_API_KEY, DYNAMODB_TABLE, AWS_PROFILE
 uvicorn app.main:app --reload --port 8000
 
 # Frontend (new terminal)

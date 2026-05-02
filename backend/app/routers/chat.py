@@ -4,14 +4,15 @@ from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
 from app.models.chat import ChatRequest
 from app.agent.graph import agent
+from app.services import dynamodb_service
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
 
-async def _event_stream(message: str):
-    messages = [HumanMessage(content=message)]
+async def _event_stream(message: str, conversation_id: str):
+    full_response = []
     try:
-        async for event in agent.astream_events({"messages": messages}, version="v2"):
+        async for event in agent.astream_events({"messages": [HumanMessage(content=message)]}, version="v2"):
             kind = event["event"]
 
             if kind == "on_tool_start":
@@ -37,12 +38,21 @@ async def _event_stream(message: str):
                     if isinstance(content, list):
                         for block in content:
                             if isinstance(block, dict) and block.get("type") == "text":
+                                full_response.append(block["text"])
                                 yield _sse({"type": "token", "content": block["text"]})
                     elif isinstance(content, str):
+                        full_response.append(content)
                         yield _sse({"type": "token", "content": content})
 
     except Exception as e:
         yield _sse({"type": "error", "message": str(e)})
+    finally:
+        if full_response:
+            assistant_text = "".join(full_response)
+            try:
+                dynamodb_service.save_message(conversation_id, "assistant", assistant_text)
+            except Exception:
+                pass
 
     yield _sse({"type": "done"})
 
@@ -53,8 +63,23 @@ def _sse(data: dict) -> str:
 
 @router.post("/stream")
 async def chat_stream(request: ChatRequest):
+    if request.conversation_id:
+        conversation_id = request.conversation_id
+    else:
+        conversation_id = dynamodb_service.create_conversation(request.message)
+
+    try:
+        dynamodb_service.save_message(conversation_id, "user", request.message)
+    except Exception:
+        pass
+
+    async def stream_with_id():
+        yield _sse({"type": "conversation_id", "conversation_id": conversation_id})
+        async for chunk in _event_stream(request.message, conversation_id):
+            yield chunk
+
     return StreamingResponse(
-        _event_stream(request.message),
+        stream_with_id(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

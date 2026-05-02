@@ -1,9 +1,31 @@
 import { useChat } from "../hooks/useChat";
+import { useConversations } from "../hooks/useConversations";
 import { ChatPanel } from "../components/ChatPanel";
 import { TracePanel } from "../components/TracePanel";
+import { HistorySidebar } from "../components/HistorySidebar";
 
 export function ChatPage() {
-  const { messages, traceSteps, isStreaming, sendMessage } = useChat();
+  const { messages, traceSteps, isStreaming, conversationId, sendMessage, loadConversation, newConversation } = useChat();
+  const { conversations, isLoading, fetchConversations, loadConversation: fetchDetail, deleteConversation } = useConversations();
+
+  const handleSelect = async (id: string) => {
+    const detail = await fetchDetail(id);
+    if (detail) loadConversation(detail);
+  };
+
+  const handleDelete = async (id: string) => {
+    await deleteConversation(id);
+    if (conversationId === id) newConversation();
+  };
+
+  const handleNew = () => {
+    newConversation();
+  };
+
+  const handleSend = async (text: string) => {
+    await sendMessage(text);
+    fetchConversations();
+  };
 
   return (
     <div className="h-screen flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
@@ -24,9 +46,19 @@ export function ChatPage() {
 
       {/* Main layout */}
       <div className="flex flex-1 overflow-hidden">
+        {/* History Sidebar */}
+        <HistorySidebar
+          conversations={conversations}
+          activeId={conversationId}
+          isLoading={isLoading}
+          onSelect={handleSelect}
+          onDelete={handleDelete}
+          onNew={handleNew}
+        />
+
         {/* Chat — 2/3 */}
         <div className="flex-[2] border-r border-gray-100 overflow-hidden">
-          <ChatPanel messages={messages} isStreaming={isStreaming} onSend={sendMessage} />
+          <ChatPanel messages={messages} isStreaming={isStreaming} onSend={handleSend} />
         </div>
 
         {/* Trace — 1/3 */}

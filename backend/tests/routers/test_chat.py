@@ -29,6 +29,18 @@ SAMPLE_EVENTS = [
     {"event": "on_other", "data": {}},  # unknown event — should be silently ignored
 ]
 
+MOCK_CONV_ID = "test-conv-id-123"
+
+
+def _with_dynamo(test_fn):
+    """Decorator to patch all DynamoDB calls for chat tests."""
+    async def wrapper(*args, **kwargs):
+        with patch("app.routers.chat.dynamodb_service") as mock_db:
+            mock_db.create_conversation.return_value = MOCK_CONV_ID
+            mock_db.save_message.return_value = None
+            await test_fn(*args, **kwargs, mock_db=mock_db)
+    return wrapper
+
 
 @pytest.mark.asyncio
 async def test_health_returns_ok():
@@ -40,8 +52,11 @@ async def test_health_returns_ok():
 
 @pytest.mark.asyncio
 async def test_chat_stream_returns_200_with_sse_content_type():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(SAMPLE_EVENTS)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "What is LangGraph?"})
     assert response.status_code == 200
@@ -49,9 +64,46 @@ async def test_chat_stream_returns_200_with_sse_content_type():
 
 
 @pytest.mark.asyncio
+async def test_chat_stream_emits_conversation_id_event():
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
+        mock_agent.astream_events = lambda *a, **kw: make_async_gen([])
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.post("/api/v1/chat/stream", json={"message": "test"})
+
+    events = _parse_sse(response.text)
+    conv_events = [e for e in events if e.get("type") == "conversation_id"]
+    assert len(conv_events) == 1
+    assert conv_events[0]["conversation_id"] == MOCK_CONV_ID
+
+
+@pytest.mark.asyncio
+async def test_chat_stream_uses_existing_conversation_id():
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
+        mock_agent.astream_events = lambda *a, **kw: make_async_gen([])
+        mock_db.save_message.return_value = None
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.post(
+                "/api/v1/chat/stream",
+                json={"message": "test", "conversation_id": "existing-id"},
+            )
+
+    mock_db.create_conversation.assert_not_called()
+    events = _parse_sse(response.text)
+    conv_events = [e for e in events if e.get("type") == "conversation_id"]
+    assert conv_events[0]["conversation_id"] == "existing-id"
+
+
+@pytest.mark.asyncio
 async def test_chat_stream_includes_trace_events():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(SAMPLE_EVENTS)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
@@ -63,8 +115,11 @@ async def test_chat_stream_includes_trace_events():
 
 @pytest.mark.asyncio
 async def test_chat_stream_trace_event_has_tool_name():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(SAMPLE_EVENTS)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
@@ -75,8 +130,11 @@ async def test_chat_stream_trace_event_has_tool_name():
 
 @pytest.mark.asyncio
 async def test_chat_stream_includes_token_events():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(SAMPLE_EVENTS)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
@@ -89,8 +147,11 @@ async def test_chat_stream_includes_token_events():
 
 @pytest.mark.asyncio
 async def test_chat_stream_always_ends_with_done():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(SAMPLE_EVENTS)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
@@ -100,8 +161,11 @@ async def test_chat_stream_always_ends_with_done():
 
 @pytest.mark.asyncio
 async def test_chat_stream_agent_error_yields_error_event():
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = error_gen
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
@@ -135,14 +199,17 @@ async def test_chat_stream_message_too_long_rejected():
 @pytest.mark.asyncio
 async def test_chat_stream_unknown_events_ignored():
     only_unknown = [{"event": "on_something_else", "data": {}}]
-    with patch("app.routers.chat.agent") as mock_agent:
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
         mock_agent.astream_events = lambda *a, **kw: make_async_gen(only_unknown)
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        mock_db.save_message.return_value = None
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/api/v1/chat/stream", json={"message": "test"})
 
     events = _parse_sse(response.text)
-    # Only the done event should be present
-    assert events == [{"type": "done"}]
+    non_conv_id = [e for e in events if e.get("type") != "conversation_id"]
+    assert non_conv_id == [{"type": "done"}]
 
 
 def _parse_sse(text: str) -> list[dict]:
