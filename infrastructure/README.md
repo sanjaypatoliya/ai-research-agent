@@ -72,6 +72,21 @@ infrastructure/
 
 ---
 
+## IAM Permissions
+
+The IAM user used for deployment needs two inline policies attached.
+
+**Go to:** AWS Console → IAM → Users → `ai-research-agent` → Add permissions → Create inline policy → JSON
+
+Attach both files:
+
+| File | Covers |
+|---|---|
+| `iam-deploy-policy-1.json` | CloudFormation, S3, ECR, ECS, SSM |
+| `iam-deploy-policy-2.json` | EC2/VPC, ALB, CloudFront, IAM roles, CloudWatch Logs |
+
+---
+
 ## Local Setup
 
 **Step 1 — Create virtual environment:**

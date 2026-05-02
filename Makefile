@@ -21,10 +21,13 @@ build:
 
 deploy: test build
 	@echo "All tests passed. Deploying..."
-	@cd infrastructure && source .venv/bin/activate && cdk deploy --all --profile $(PROFILE)
+	@cd infrastructure && source .venv/bin/activate && JSII_SILENCE_WARNING_DEPRECATED_NODE_VERSION=1 cdk deploy --all
+	@BUCKET=$$(aws cloudformation describe-stacks --stack-name AiResearchAgent-Frontend-dev --profile $(PROFILE) --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text); \
+	echo "Uploading frontend to s3://$$BUCKET ..."; \
+	aws s3 sync frontend/dist/ s3://$$BUCKET --profile $(PROFILE) --delete
 	@echo "Deployment complete."
 
 destroy:
 	@echo "Destroying all AWS stacks..."
-	@cd infrastructure && source .venv/bin/activate && cdk destroy --all --profile $(PROFILE)
+	@cd infrastructure && source .venv/bin/activate && JSII_SILENCE_WARNING_DEPRECATED_NODE_VERSION=1 cdk destroy --all
 	@echo "All stacks destroyed."

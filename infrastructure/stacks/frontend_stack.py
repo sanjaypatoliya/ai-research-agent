@@ -2,6 +2,7 @@ import aws_cdk as cdk
 from aws_cdk import (
     Stack, Duration,
     aws_s3 as s3,
+    aws_iam as iam,
     aws_cloudfront as cloudfront,
     aws_cloudfront_origins as origins,
 )
@@ -9,8 +10,15 @@ from constructs import Construct
 
 
 class FrontendStack(Stack):
-    def __init__(self, scope: Construct, id: str, env_name: str, bucket: s3.Bucket, backend_url: str, **kwargs):
+    def __init__(self, scope: Construct, id: str, env_name: str, backend_url: str, **kwargs):
         super().__init__(scope, id, **kwargs)
+
+        bucket = s3.Bucket(
+            self, "FrontendBucket",
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+        )
 
         oac = cloudfront.S3OriginAccessControl(self, "OAC")
 
@@ -45,9 +53,19 @@ class FrontendStack(Stack):
             ],
         )
 
-        bucket.grant_read(
-            cdk.aws_iam.ServicePrincipal("cloudfront.amazonaws.com"),
-            conditions={"StringEquals": {"AWS:SourceArn": f"arn:aws:cloudfront::{self.account}:distribution/{distribution.distribution_id}"}},
+        bucket.add_to_resource_policy(
+            iam.PolicyStatement(
+                actions=["s3:GetObject"],
+                principals=[iam.ServicePrincipal("cloudfront.amazonaws.com")],
+                resources=[bucket.arn_for_objects("*")],
+                conditions={
+                    "StringEquals": {
+                        "AWS:SourceArn": f"arn:aws:cloudfront::{self.account}:distribution/{distribution.distribution_id}"
+                    }
+                },
+            )
         )
 
+        self.bucket_name = bucket.bucket_name
+        cdk.CfnOutput(self, "BucketName", value=bucket.bucket_name)
         cdk.CfnOutput(self, "CloudFrontUrl", value=f"https://{distribution.distribution_domain_name}")
