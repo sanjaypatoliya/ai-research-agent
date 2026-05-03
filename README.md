@@ -25,10 +25,10 @@ CloudFront (HTTPS)
         Tavily API    Wikipedia API  arXiv API
       (web search)   (background    (academic
                        facts)        papers)
-              │
-              ▼
-        Anthropic Claude
-      (reasoning + answer)
+              └────────────┼────────────┘
+                           ▼
+                     Anthropic Claude
+                   (reasoning + answer)
               │
               ▼
        SSE Stream → Browser
