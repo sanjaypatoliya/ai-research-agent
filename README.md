@@ -29,14 +29,14 @@ CloudFront (HTTPS)
                            ▼
                      Anthropic Claude
                    (reasoning + answer)
-              │
-              ▼
-       SSE Stream → Browser
-   (tokens + tool trace events)
-              │
-              ▼
-         DynamoDB
-   (conversation history)
+                           │
+                           ▼
+                   SSE Stream → Browser
+               (tokens + tool trace events)
+                           │
+                           ▼
+                       DynamoDB
+                  (conversation history)
 ```
 
 ---
