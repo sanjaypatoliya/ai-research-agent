@@ -18,15 +18,15 @@ CloudFront Distribution
                     ▼              ▼              ▼
               Tavily API     Wikipedia API    arXiv API
             (via NAT GW)    (via NAT GW)   (via NAT GW)
-                    │
-                    ▼
-              Anthropic Claude
-            (via NAT GW → api.anthropic.com)
-              SSM Parameter Store — API keys
-                    │
-                    ▼
-               DynamoDB
-          (conversation history)
+                    └──────────────┼──────────────┘
+                                   ▼
+                             Anthropic Claude
+                       (via NAT GW → api.anthropic.com)
+                         SSM Parameter Store — API keys
+                                   │
+                                   ▼
+                               DynamoDB
+                          (conversation history)
 ```
 
 ---
