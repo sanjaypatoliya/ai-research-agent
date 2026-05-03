@@ -80,6 +80,7 @@ CloudFront (HTTPS)
 - LangGraph ReAct agent decides when to search and what to look for
 - Searches the web (Tavily), Wikipedia, and arXiv academic papers
 - Delivers a structured report: Summary, Key Findings, Academic Research, Sources, Conclusion
+- Multi-turn conversations — agent remembers full context so follow-up questions build on previous answers
 - Live agent trace panel shows every tool call as it happens
 - Token-by-token streaming of the final answer
 - Conversation history sidebar — browse, load, and delete past conversations
