@@ -1,7 +1,7 @@
 import json
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage
 from app.models.chat import ChatRequest
 from app.agent.graph import agent
 from app.services import dynamodb_service
@@ -9,10 +9,28 @@ from app.services import dynamodb_service
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
 
+def _build_history(conversation_id: str, current_message: str) -> list:
+    try:
+        detail = dynamodb_service.get_conversation(conversation_id)
+        if not detail:
+            return [HumanMessage(content=current_message)]
+        history = []
+        for msg in detail.messages[:-1]:  # exclude the user message we just saved
+            if msg.role == "user":
+                history.append(HumanMessage(content=msg.content))
+            else:
+                history.append(AIMessage(content=msg.content))
+        history.append(HumanMessage(content=current_message))
+        return history
+    except Exception:
+        return [HumanMessage(content=current_message)]
+
+
 async def _event_stream(message: str, conversation_id: str):
     full_response = []
+    messages = _build_history(conversation_id, message)
     try:
-        async for event in agent.astream_events({"messages": [HumanMessage(content=message)]}, version="v2"):
+        async for event in agent.astream_events({"messages": messages}, version="v2"):
             kind = event["event"]
 
             if kind == "on_tool_start":
