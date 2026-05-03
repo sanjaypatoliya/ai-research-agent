@@ -5,7 +5,7 @@ from langchain_core.tools import tool
 from app.config import settings
 
 _wiki = wikipediaapi.Wikipedia("ResearchAgent/1.0 (sbpatoliya@gmail.com)", "en")
-_arxiv = arxiv.Client()
+_arxiv = arxiv.Client(num_retries=3, delay_seconds=3)
 
 
 @tool
@@ -21,8 +21,11 @@ def wikipedia_search(query: str) -> str:
 @tool
 def arxiv_search(query: str) -> str:
     """Search arXiv for academic and research papers on a topic. Use this for scientific, technical, or AI-related questions."""
-    search = arxiv.Search(query=query, max_results=3, sort_by=arxiv.SortCriterion.Relevance)
-    results = list(_arxiv.results(search))
+    try:
+        search = arxiv.Search(query=query, max_results=3, sort_by=arxiv.SortCriterion.Relevance)
+        results = list(_arxiv.results(search))
+    except Exception as e:
+        return f"arXiv search temporarily unavailable (rate limit). Using web search results instead."
     if not results:
         return f"No arXiv papers found for '{query}'."
     lines = []
