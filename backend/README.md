@@ -187,7 +187,7 @@ python3 -m pytest --cov=app --cov-report=term-missing
 
 **Sanjay Patoliya**
 
-- Email: sbpatoliya@gmail.com
+- Email: hello@sanjaypatoliya.com
 - LinkedIn: https://linkedin.com/in/sanjaykumar-patoliya-b234a287/
 - GitHub: https://github.com/sanjaypatoliya
 - Portfolio: https://sanjaypatoliya.com

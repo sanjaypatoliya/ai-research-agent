@@ -170,7 +170,7 @@ cdk deploy --all --context env=prod --profile ai-research-agent
 
 **Sanjay Patoliya**
 
-- Email: sbpatoliya@gmail.com
+- Email: hello@sanjaypatoliya.com
 - LinkedIn: https://linkedin.com/in/sanjaykumar-patoliya-b234a287/
 - GitHub: https://github.com/sanjaypatoliya
 - Portfolio: https://sanjaypatoliya.com
