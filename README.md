@@ -2,6 +2,14 @@
 
 Ask any research question — a LangGraph ReAct agent searches the web, Wikipedia, and arXiv in real time, streams its reasoning step-by-step, delivers a structured research report, and saves every conversation to DynamoDB so you can pick up where you left off.
 
+<a href="https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f"><img src="assets/aws-certified-genai-developer-professional.png" alt="AWS Certified Generative AI Developer – Professional" width="100" align="left"></a>
+
+**Built by Sanjay Patoliya**<br>
+AWS Certified Generative AI Developer – Professional<br>
+[View credential](https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f)
+
+<br clear="left">
+
 ---
 
 ## Architecture
@@ -166,6 +174,8 @@ MIT
 ## Author
 
 **Sanjay Patoliya**
+
+AWS Certified Generative AI Developer – Professional · [View credential](https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f)
 
 - Email: hello@sanjaypatoliya.com
 - LinkedIn: https://linkedin.com/in/sanjaykumar-patoliya-b234a287/

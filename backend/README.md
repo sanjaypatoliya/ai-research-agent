@@ -2,6 +2,14 @@
 
 Python 3.12 REST API using FastAPI. Runs a LangGraph ReAct agent that searches the web, Wikipedia, and arXiv, streams the reasoning and final answer back to the browser via Server-Sent Events, and persists every conversation to DynamoDB.
 
+<a href="https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f"><img src="../assets/aws-certified-genai-developer-professional.png" alt="AWS Certified Generative AI Developer – Professional" width="100" align="left"></a>
+
+**Built by Sanjay Patoliya**<br>
+AWS Certified Generative AI Developer – Professional<br>
+[View credential](https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f)
+
+<br clear="left">
+
 ---
 
 ## API Endpoints
@@ -186,6 +194,8 @@ python3 -m pytest --cov=app --cov-report=term-missing
 ## Author
 
 **Sanjay Patoliya**
+
+AWS Certified Generative AI Developer – Professional · [View credential](https://www.credly.com/badges/07b72ea4-3385-4c09-9f64-a165cfe8000f)
 
 - Email: hello@sanjaypatoliya.com
 - LinkedIn: https://linkedin.com/in/sanjaykumar-patoliya-b234a287/
