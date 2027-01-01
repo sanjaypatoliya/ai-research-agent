@@ -94,6 +94,9 @@ CloudFront (HTTPS)
 - Conversation history sidebar — browse, load, and delete past conversations
 - Suggestion prompts for quick start
 - Keyboard shortcut: Enter to send, Shift+Enter for new line
+- Resilient agent runs — a failed Wikipedia or arXiv search doesn't stop the research
+- Loop protection — each request is capped at 25 agent steps to limit runaway model calls
+- Clear error messages in the chat, with error details kept in the server logs
 
 ---
 

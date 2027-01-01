@@ -56,6 +56,8 @@ data: {"type": "done"}
 | `done` | Stream complete | — |
 | `error` | Something failed | `message` |
 
+The agent is capped at 25 graph steps per request (about 12 rounds of tool calls). Hitting the cap sends an `error` event asking the user to narrow the question. Any other failure sends a generic message, and the details are logged on the server.
+
 ---
 
 ## Project Structure
@@ -79,6 +81,7 @@ backend/
 │       └── dynamodb_service.py  # DynamoDB CRUD (create/list/get/delete/save messages)
 ├── tests/
 │   ├── agent/
+│   │   ├── test_graph.py # LangGraph routing and loop limit tests
 │   │   ├── test_state.py # AgentState and add_messages reducer tests
 │   │   └── test_tools.py # Wikipedia, arXiv tools + get_tools factory tests
 │   └── routers/
@@ -178,12 +181,13 @@ pip install pytest-cov
 python3 -m pytest --cov=app --cov-report=term-missing
 ```
 
-> All tests mock both `agent.astream_events` and `dynamodb_service` — no real API calls or AWS connections are made during testing.
+> Tests mock the model, search clients, agent stream and DynamoDB as needed — no real API calls or AWS connections are made during testing.
 
 **Test structure:**
 
 | File | What it tests |
 |---|---|
+| `test_graph.py` | Tool results return to the agent, run ends without tool calls, loop limit, Wikipedia failure |
 | `test_state.py` | `add_messages` appends to history, preserves existing messages |
 | `test_tools.py` | Wikipedia found/not found/truncation, arXiv search, `get_tools` returns 3 tools |
 | `test_chat.py` | SSE format, conversation_id event, trace events, token events, done/error, input validation |
