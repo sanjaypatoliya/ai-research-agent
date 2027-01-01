@@ -2,6 +2,7 @@ import json
 import pytest
 from unittest.mock import MagicMock, patch
 from httpx import AsyncClient, ASGITransport
+from langgraph.errors import GraphRecursionError
 from app.main import app
 
 
@@ -173,6 +174,26 @@ async def test_chat_stream_agent_error_yields_error_event():
     error_events = [e for e in events if e["type"] == "error"]
     assert len(error_events) == 1
     assert "Agent exploded" in error_events[0]["message"]
+
+
+@pytest.mark.asyncio
+async def test_chat_stream_recursion_limit_yields_friendly_error():
+    async def recursion_gen():
+        raise GraphRecursionError("Recursion limit of 25 reached")
+        yield  # pragma: no cover
+
+    with patch("app.routers.chat.agent") as mock_agent, \
+         patch("app.routers.chat.dynamodb_service") as mock_db:
+        mock_agent.astream_events = MagicMock(return_value=recursion_gen())
+        mock_db.create_conversation.return_value = MOCK_CONV_ID
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.post("/api/v1/chat/stream", json={"message": "test"})
+
+    assert mock_agent.astream_events.call_args.kwargs["config"] == {"recursion_limit": 25}
+    events = _parse_sse(response.text)
+    error = next(e for e in events if e["type"] == "error")
+    assert error["message"] == "Research took too many steps. Try a narrower question."
+    assert events[-1]["type"] == "done"
 
 
 @pytest.mark.asyncio
