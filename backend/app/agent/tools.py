@@ -11,11 +11,15 @@ _arxiv = arxiv.Client(num_retries=3, delay_seconds=3)
 @tool
 def wikipedia_search(query: str) -> str:
     """Search Wikipedia for background knowledge and definitions on a topic."""
-    page = _wiki.page(query)
-    if not page.exists():
-        return f"No Wikipedia article found for '{query}'."
-    summary = page.summary[:4000]
-    return f"Wikipedia — {page.title}\n\n{summary}"
+    try:
+        # page attributes are fetched lazily, so any of these can make a network call
+        page = _wiki.page(query)
+        if not page.exists():
+            return f"No Wikipedia article found for '{query}'."
+        summary = page.summary[:4000]
+        return f"Wikipedia — {page.title}\n\n{summary}"
+    except Exception:
+        return "Wikipedia search temporarily unavailable. Continue with the other search tools."
 
 
 @tool

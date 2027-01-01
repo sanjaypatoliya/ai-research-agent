@@ -46,6 +46,13 @@ def test_wikipedia_search_calls_wiki_with_query():
     mock_wiki.page.assert_called_once_with("Python programming")
 
 
+def test_wikipedia_search_error_returns_fallback_message():
+    with patch("app.agent.tools._wiki") as mock_wiki:
+        mock_wiki.page.return_value.exists.side_effect = TimeoutError("timed out")
+        result = wikipedia_search.invoke({"query": "LangGraph"})
+    assert "Wikipedia search temporarily unavailable" in result
+
+
 def test_get_tools_returns_three_tools():
     tools = get_tools()
     assert len(tools) == 3
