@@ -97,6 +97,13 @@ CloudFront (HTTPS)
 
 ---
 
+## Known Limitations
+
+- **Citations are not verified** — nothing checks that the claims or sources in a report match what the search tools returned. Confirm important facts against the original source.
+- **No dedicated prompt injection defence** — text from web pages, Wikipedia and arXiv is passed to the model unfiltered, so malicious content could influence a report.
+
+---
+
 ## Project Structure
 
 ```
