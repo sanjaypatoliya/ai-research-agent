@@ -1,4 +1,5 @@
 import json
+import logging
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage, AIMessage
@@ -11,6 +12,8 @@ router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
 # Graph steps per request: about 12 rounds of tool calls.
 RECURSION_LIMIT = 25
+
+logger = logging.getLogger(__name__)
 
 
 def _build_history(conversation_id: str, current_message: str) -> list:
@@ -73,7 +76,8 @@ async def _event_stream(message: str, conversation_id: str):
     except GraphRecursionError:
         yield _sse({"type": "error", "message": "Research took too many steps. Try a narrower question."})
     except Exception as e:
-        yield _sse({"type": "error", "message": str(e)})
+        logger.exception("Agent run failed (conversation_id=%s): %r", conversation_id, e)
+        yield _sse({"type": "error", "message": "Something went wrong. Please try again."})
     finally:
         if full_response:
             assistant_text = "".join(full_response)

@@ -173,7 +173,8 @@ async def test_chat_stream_agent_error_yields_error_event():
     events = _parse_sse(response.text)
     error_events = [e for e in events if e["type"] == "error"]
     assert len(error_events) == 1
-    assert "Agent exploded" in error_events[0]["message"]
+    assert error_events[0]["message"] == "Something went wrong. Please try again."
+    assert "Agent exploded" not in response.text
 
 
 @pytest.mark.asyncio
