@@ -123,6 +123,38 @@ describe("useChat", () => {
     expect(result.current.isStreaming).toBe(false);
   });
 
+  it("shows the message from an error event", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeSSEStream([{ type: "error", message: "Research took too many steps." }, { type: "done" }])
+    );
+    const { result } = renderHook(() => useChat());
+
+    await act(async () => {
+      await result.current.sendMessage("test");
+    });
+
+    const assistantMsg = result.current.messages.find((m) => m.role === "assistant");
+    expect(assistantMsg?.content).toBe("Research took too many steps.");
+  });
+
+  it("keeps streamed text and adds the error below it", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeSSEStream([
+        { type: "token", content: "Partial report." },
+        { type: "error", message: "Research took too many steps." },
+        { type: "done" },
+      ])
+    );
+    const { result } = renderHook(() => useChat());
+
+    await act(async () => {
+      await result.current.sendMessage("test");
+    });
+
+    const assistantMsg = result.current.messages.find((m) => m.role === "assistant");
+    expect(assistantMsg?.content).toBe("Partial report.\n\nResearch took too many steps.");
+  });
+
   it("shows error message in assistant bubble on network failure", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("Network error"));
     const { result } = renderHook(() => useChat());

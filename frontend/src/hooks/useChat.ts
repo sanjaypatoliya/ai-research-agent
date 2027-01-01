@@ -77,7 +77,17 @@ export function useChat() {
                   ...prev,
                   { id: crypto.randomUUID(), step: event.step, tool: event.tool, input: event.input, output: event.output },
                 ]);
-              } else if (event.type === "done" || event.type === "error") {
+              } else if (event.type === "error") {
+                // keep any streamed text and add the error below it
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: [m.content, event.message].filter(Boolean).join("\n\n") }
+                      : m
+                  )
+                );
+                break;
+              } else if (event.type === "done") {
                 break;
               }
             } catch {
